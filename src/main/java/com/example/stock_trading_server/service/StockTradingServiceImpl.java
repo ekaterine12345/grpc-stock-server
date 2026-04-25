@@ -1,5 +1,7 @@
 package com.example.stock_trading_server.service;
 
+import com.example.gprc.OrderSummary;
+import com.example.gprc.StockOrder;
 import com.example.gprc.StockRequest;
 import com.example.gprc.StockResponse;
 import com.example.gprc.StockTradingServiceGrpc;
@@ -56,5 +58,43 @@ public class StockTradingServiceImpl extends StockTradingServiceGrpc.StockTradin
        catch (Exception ex){
            responseObserver.onError(ex);
        }
+    }
+
+    @Override
+    public StreamObserver<StockOrder> bulkStockOrder(StreamObserver<OrderSummary> responseObserver) {
+
+        return new StreamObserver<StockOrder>() {
+
+            private int totalOrders = 0;
+            private double totalAmount = 0;
+            private int successCount = 0;
+
+            @Override
+            public void onNext(StockOrder stockOrder) {
+                totalOrders++;
+                totalAmount += stockOrder.getPrice() * stockOrder.getQuantity();
+                successCount++;
+                System.out.println("Received order : " + stockOrder);
+            }
+
+            @Override
+            public void onError(Throwable throwable) {
+                System.out.println("Server unable to process the request : "
+                        +throwable.getMessage());
+            }
+
+            @Override
+            public void onCompleted() {
+                OrderSummary summary = OrderSummary.newBuilder()
+                        .setTotalOrders(totalOrders)
+                        .setSuccessCount(successCount)
+                        .setTotalAmount(totalAmount)
+                        .build();
+
+                responseObserver.onNext(summary);
+                responseObserver.onCompleted();
+
+            }
+        };
     }
 }
